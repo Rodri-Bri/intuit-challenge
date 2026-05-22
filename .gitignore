@@ -1,20 +1,32 @@
-# Backend
+# Maven build output
 backend/target/
+*.class
+*.jar
+*.war
+
+# SQLite database files
 backend/*.db
 backend/*.db-shm
 backend/*.db-wal
-backend/.mvn/
-!backend/.mvn/wrapper/maven-wrapper.jar
-!backend/.mvn/wrapper/maven-wrapper.properties
 
-# Frontend
+# Node.js
 frontend/node_modules/
 frontend/dist/
+frontend/build/
 frontend/.vite/
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
 
-# IDEs
+# Node artifacts that ended up in the wrong place
+backend/package-lock.json
+backend/package.json
+
+# IDE
 .idea/
 *.iml
+*.ipr
+*.iws
 .vscode/
 *.suo
 *.user
@@ -22,3 +34,7 @@ frontend/.vite/
 # OS
 .DS_Store
 Thumbs.db
+
+# Logs
+*.log
+logs/

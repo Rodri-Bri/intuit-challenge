@@ -1,7 +1,9 @@
 package com.clinica.controller;
 
+import com.clinica.helpers.DateTimeUtils;
 import com.clinica.model.*;
 import com.clinica.repository.*;
+import com.clinica.service.NoShowService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +20,7 @@ public class TurnosController {
     @Autowired private TurnoRepository turnoRepository;
     @Autowired private PacienteRepository pacienteRepository;
     @Autowired private MedicoRepository medicoRepository;
+    @Autowired private NoShowService noShowService;
 
     @GetMapping
     public List<Turno> getAll() {
@@ -37,7 +40,7 @@ public class TurnosController {
         if (paciente == null)
             return ResponseEntity.status(404).body(Map.of("mensaje", "Paciente no encontrado."));
 
-        if (Boolean.TRUE.equals(paciente.getBloqueado()))
+        if (noShowService.isBlocked(paciente))
             return ResponseEntity.badRequest().body(Map.of("mensaje", "El paciente se encuentra bloqueado para agendar turnos online."));
 
         if (!medicoRepository.existsById(req.medicoId))
@@ -59,14 +62,19 @@ public class TurnosController {
         return ResponseEntity.status(201).body(turnoRepository.save(turno));
     }
 
-    @GetMapping("/cancelar/{id}")
+    @PutMapping("/{id}/cancelar")
     public ResponseEntity<?> cancelarTurno(@PathVariable Integer id) {
         Turno turno = turnoRepository.findById(id).orElse(null);
         if (turno == null) return ResponseEntity.notFound().build();
 
+        if (turno.getEstado() == EstadoTurno.Cancelado || turno.getEstado() == EstadoTurno.NoShow)
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "El turno ya fue cancelado o marcado como ausencia."));
+
         long horasRestantes = ChronoUnit.HOURS.between(LocalDateTime.now(), turno.getFechaHora());
-        if (horasRestantes < 24)
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "No se puede cancelar con menos de 24 horas de anticipación."));
+
+        if (horasRestantes < 24) {
+            return ResponseEntity.ok(noShowService.registrarNoShow(turno));
+        }
 
         turno.setEstado(EstadoTurno.Cancelado);
         return ResponseEntity.ok(turnoRepository.save(turno));
@@ -78,10 +86,9 @@ public class TurnosController {
         if (turno == null) return ResponseEntity.notFound().build();
 
         if (!DateTimeUtils.isWithinCancellationWindow(turno.getFechaHora()))
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "La ausencia solo puede registrarse dentro de las 24 horas del turno."));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "La ausencia solo puede registrarse dentro de las 24 horas posteriores al turno."));
 
-        turno.setEstado(EstadoTurno.NoShow);
-        return ResponseEntity.ok(turnoRepository.save(turno));
+        return ResponseEntity.ok(noShowService.registrarNoShow(turno));
     }
 
     @PutMapping("/{id}/estado")

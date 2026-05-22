@@ -6,14 +6,24 @@ export default function TurnosList() {
   const [turnos, setTurnos] = useState([])
   const navigate = useNavigate()
 
-  useEffect(() => {
+  const cargarTurnos = () => {
     turnosApi.getAll()
       .then(res => setTurnos(res.data))
-      .catch(() => alert('Error al procesar la solicitud'))
+      .catch(() => alert('Error al cargar los turnos'))
+  }
+
+  useEffect(() => {
+    cargarTurnos()
   }, [])
 
   const cancelar = async (id) => {
-    await turnosApi.cancelar(id)
+    try {
+      await turnosApi.cancelar(id)
+      cargarTurnos()
+    } catch (err) {
+      const mensaje = err.response?.data?.mensaje || 'Error al cancelar el turno'
+      alert(mensaje)
+    }
   }
 
   const formatFecha = (fecha) => new Date(fecha).toLocaleString('es-AR')

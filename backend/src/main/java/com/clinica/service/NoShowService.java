@@ -13,6 +13,9 @@ import java.time.LocalDateTime;
 @Service
 public class NoShowService {
 
+    static final int NOSHOW_BLOCK_THRESHOLD = 3;
+    static final int BLOCK_DURATION_DAYS = 30;
+
     private final PacienteRepository pacienteRepository;
     private final TurnoRepository turnoRepository;
 
@@ -30,7 +33,7 @@ public class NoShowService {
         int count = (paciente.getNoShowCount() == null ? 0 : paciente.getNoShowCount()) + 1;
         paciente.setNoShowCount(count);
 
-        if (count >= 3 && !Boolean.TRUE.equals(paciente.getBloqueado())) {
+        if (count >= NOSHOW_BLOCK_THRESHOLD && !Boolean.TRUE.equals(paciente.getBloqueado())) {
             paciente.setBloqueado(true);
             paciente.setFechaBloqueo(LocalDateTime.now());
         }
@@ -43,7 +46,7 @@ public class NoShowService {
         if (!Boolean.TRUE.equals(paciente.getBloqueado())) return false;
 
         if (paciente.getFechaBloqueo() != null &&
-                paciente.getFechaBloqueo().plusDays(30).isBefore(LocalDateTime.now())) {
+                paciente.getFechaBloqueo().plusDays(BLOCK_DURATION_DAYS).isBefore(LocalDateTime.now())) {
             paciente.setBloqueado(false);
             paciente.setNoShowCount(0);
             paciente.setFechaBloqueo(null);

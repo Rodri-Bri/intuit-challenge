@@ -3,6 +3,7 @@ package com.clinica.controller;
 import com.clinica.model.Paciente;
 import com.clinica.repository.PacienteRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,7 +35,7 @@ public class PacientesController {
         paciente.setIsActive(true);
         paciente.setNoShowCount(0);
         paciente.setBloqueado(false);
-        return ResponseEntity.status(201).body(pacienteRepository.save(paciente));
+        return ResponseEntity.status(HttpStatus.CREATED).body(pacienteRepository.save(paciente));
     }
 
     @PutMapping("/{id}")

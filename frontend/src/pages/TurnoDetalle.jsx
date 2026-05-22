@@ -26,10 +26,11 @@ export default function TurnoDetalle() {
 
   const cancelarTurno = async () => {
     try {
-      await turnosApi.cancelar(id)
-      setTurno(prev => ({ ...prev, estado: 'Cancelado' }))
-    } catch {
-      alert('Error al procesar la solicitud')
+      const res = await turnosApi.cancelar(id)
+      setTurno(res.data)
+    } catch (err) {
+      const mensaje = err.response?.data?.mensaje || 'Error al cancelar el turno'
+      alert(mensaje)
     }
   }
 

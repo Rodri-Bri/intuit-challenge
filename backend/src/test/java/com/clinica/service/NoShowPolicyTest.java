@@ -37,21 +37,22 @@ class NoShowPolicyTest {
     }
 
     @Test
-    void registrarNoShow_bloqueaPacienteAlLlegarA3() {
-        Paciente paciente = buildPaciente(1, 2, false, null);
+    void registrarNoShow_bloqueaPacienteAlLlegarAlUmbral() {
+        Paciente paciente = buildPaciente(1, NoShowService.NOSHOW_BLOCK_THRESHOLD - 1, false, null);
         when(pacienteRepository.findById(1)).thenReturn(Optional.of(paciente));
         when(turnoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
         noShowService.registrarNoShow(buildTurno(1, 1));
 
-        assertThat(paciente.getNoShowCount()).isEqualTo(3);
+        assertThat(paciente.getNoShowCount()).isEqualTo(NoShowService.NOSHOW_BLOCK_THRESHOLD);
         assertThat(paciente.getBloqueado()).isTrue();
         assertThat(paciente.getFechaBloqueo()).isNotNull();
     }
 
     @Test
-    void isBlocked_desbloquea_automaticamente_despues_de_30_dias() {
-        Paciente paciente = buildPaciente(1, 3, true, LocalDateTime.now().minusDays(31));
+    void isBlocked_desbloquea_automaticamente_tras_periodo_de_bloqueo() {
+        LocalDateTime fechaBloqueoVencida = LocalDateTime.now().minusDays(NoShowService.BLOCK_DURATION_DAYS + 1);
+        Paciente paciente = buildPaciente(1, NoShowService.NOSHOW_BLOCK_THRESHOLD, true, fechaBloqueoVencida);
 
         boolean resultado = noShowService.isBlocked(paciente);
 

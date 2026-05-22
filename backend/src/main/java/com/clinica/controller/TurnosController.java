@@ -5,6 +5,7 @@ import com.clinica.model.*;
 import com.clinica.repository.*;
 import com.clinica.service.NoShowService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +17,15 @@ import java.util.Map;
 @RestController
 @RequestMapping("/turnos")
 public class TurnosController {
+
+    private static final int CANCELLATION_NOSHOW_HOURS = 24;
+
+    private static final String MSG_PACIENTE_NO_ENCONTRADO = "Paciente no encontrado.";
+    private static final String MSG_MEDICO_NO_ENCONTRADO   = "Médico no encontrado.";
+    private static final String MSG_PACIENTE_BLOQUEADO     = "El paciente se encuentra bloqueado para agendar turnos online.";
+    private static final String MSG_CONFLICTO_HORARIO      = "El médico ya tiene un turno en ese horario.";
+    private static final String MSG_TURNO_YA_CERRADO       = "El turno ya fue cancelado o marcado como ausencia.";
+    private static final String MSG_AUSENCIA_FUERA_VENTANA = "La ausencia solo puede registrarse dentro de las 24 horas posteriores al turno.";
 
     @Autowired private TurnoRepository turnoRepository;
     @Autowired private PacienteRepository pacienteRepository;
@@ -38,18 +48,18 @@ public class TurnosController {
     public ResponseEntity<?> crearTurno(@RequestBody TurnoRequest req) {
         Paciente paciente = pacienteRepository.findById(req.pacienteId).orElse(null);
         if (paciente == null)
-            return ResponseEntity.status(404).body(Map.of("mensaje", "Paciente no encontrado."));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("mensaje", MSG_PACIENTE_NO_ENCONTRADO));
 
         if (noShowService.isBlocked(paciente))
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "El paciente se encuentra bloqueado para agendar turnos online."));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", MSG_PACIENTE_BLOQUEADO));
 
         if (!medicoRepository.existsById(req.medicoId))
-            return ResponseEntity.status(404).body(Map.of("mensaje", "Médico no encontrado."));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("mensaje", MSG_MEDICO_NO_ENCONTRADO));
 
         boolean conflicto = turnoRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
                 req.medicoId, req.fechaHora, EstadoTurno.Cancelado);
         if (conflicto)
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "El médico ya tiene un turno en ese horario."));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", MSG_CONFLICTO_HORARIO));
 
         Turno turno = new Turno();
         turno.setPacienteId(paciente.getId());
@@ -59,7 +69,7 @@ public class TurnosController {
         turno.setFechaCreacion(LocalDateTime.now());
         turno.setEstado(EstadoTurno.Pendiente);
 
-        return ResponseEntity.status(201).body(turnoRepository.save(turno));
+        return ResponseEntity.status(HttpStatus.CREATED).body(turnoRepository.save(turno));
     }
 
     @PutMapping("/{id}/cancelar")
@@ -68,11 +78,11 @@ public class TurnosController {
         if (turno == null) return ResponseEntity.notFound().build();
 
         if (turno.getEstado() == EstadoTurno.Cancelado || turno.getEstado() == EstadoTurno.NoShow)
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "El turno ya fue cancelado o marcado como ausencia."));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", MSG_TURNO_YA_CERRADO));
 
         long horasRestantes = ChronoUnit.HOURS.between(LocalDateTime.now(), turno.getFechaHora());
 
-        if (horasRestantes < 24) {
+        if (horasRestantes < CANCELLATION_NOSHOW_HOURS) {
             return ResponseEntity.ok(noShowService.registrarNoShow(turno));
         }
 
@@ -86,7 +96,7 @@ public class TurnosController {
         if (turno == null) return ResponseEntity.notFound().build();
 
         if (!DateTimeUtils.isWithinCancellationWindow(turno.getFechaHora()))
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "La ausencia solo puede registrarse dentro de las 24 horas posteriores al turno."));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", MSG_AUSENCIA_FUERA_VENTANA));
 
         return ResponseEntity.ok(noShowService.registrarNoShow(turno));
     }
